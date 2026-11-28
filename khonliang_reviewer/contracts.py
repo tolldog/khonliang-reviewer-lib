@@ -15,6 +15,21 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
+from khonliang_reviewer.review_integrity import (
+    EXAMPLE_POLICY,
+    AuthorTrailer,
+    Decision,
+    IndependencePolicy,
+    ModelLineage,
+    ReviewCoverage,
+    ReviewerModel,
+    ReviewReceiptV1,
+    evaluate,
+    extract_author_trailers,
+    lineage_digest,
+    load_policy,
+)
+
 
 Severity = Literal["nit", "comment", "concern"]
 
@@ -305,14 +320,26 @@ class ReviewResult:
 
 __all__ = [
     "ArtifactRef",
+    "AuthorTrailer",
+    "Decision",
     "Disposition",
     "ErrorCategory",
+    "EXAMPLE_POLICY",
+    "IndependencePolicy",
+    "ModelLineage",
+    "ReviewCoverage",
     "ReviewFinding",
     "ReviewRequest",
+    "ReviewReceiptV1",
     "ReviewResult",
+    "ReviewerModel",
     "SEVERITY_ORDER",
     "Severity",
     "UsageEvent",
     "Verdict",
+    "evaluate",
+    "extract_author_trailers",
+    "lineage_digest",
+    "load_policy",
     "severity_rank",
 ]
