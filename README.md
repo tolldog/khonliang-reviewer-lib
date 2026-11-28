@@ -23,6 +23,8 @@ backend.
   compared against pay-per-token API spend.
 - `ArtifactRef` — opaque pointer to bus artifacts so large inputs (diffs,
   profiles, instructions) can be passed by reference instead of inline.
+- `AuthorTrailer`, `ReviewReceiptV1`, and `IndependencePolicy` — the shared
+  provenance wire format, review evidence format, and policy evaluation.
 
 ## What Does Not Belong Here
 
@@ -64,6 +66,55 @@ class OllamaProvider(ReviewProvider):
         # ...call the Ollama endpoint, build findings, compute usage
         ...
 ```
+
+## Review integrity
+
+`AuthorTrailer(kind, client, model=None).format()` emits one
+`Khonliang-Author-v1` line for a contributing author. Put the deduplicated
+lines in the commit message's final Git trailer block. For `kind="model"`,
+use the client's reported `provider/model-id`, without thinking-effort
+metadata; preserve actual model tags such as `ollama/qwen2.5-coder:14b`.
+For `human` or `unknown`, omit the `model` field. `AuthorTrailer.parse()`
+reads a full line; `extract_author_trailers()` reads a commit message.
+An empty extraction or a `ValueError` must count as unknown lineage for
+that commit. An explicit `human` trailer needs external attestation.
+`lineage_digest()` binds each commit ID to its sorted, deduplicated author
+trailer lines by hashing the canonical JSON map with SHA-256.
+
+`ReviewReceiptV1.to_block()` emits canonical JSON inside an HTML comment
+for a submitted GitHub review body. `ReviewReceiptV1.from_block()` requires
+exactly one well-formed v1 receipt. It does not verify the GitHub reviewer,
+review state, or revision; callers must verify them before granting credit.
+`ReviewerModel` identifies a verdict model and the units it reviewed.
+`ReviewCoverage` describes the expected and completed unit counts,
+completeness, truncation, and reason codes.
+
+`load_policy()` accepts a decoded mapping, so the operator can choose the
+configuration format. For example:
+
+```python
+from khonliang_reviewer import AuthorTrailer, evaluate, load_policy
+
+policy = load_policy({
+    "policy_id": "independence-v1",
+    "aliases": {
+        "anthropic/*": {"vendor": "anthropic", "family": "claude"},
+        "ollama/qwen*": {"vendor": "alibaba", "family": "qwen"},
+    },
+})
+authors = [AuthorTrailer("model", "omp/19.2.1", "anthropic/claude-opus-5-5")]
+decision = evaluate(authors, ["ollama/qwen2.5-coder:14b"], policy)
+```
+
+`EXAMPLE_POLICY` contains more aliases. An exact alias takes priority over
+globs; conflicting matching globs are treated as unknown. Use lowercase
+vendor and family identifiers. By default `evaluate()` requires every
+verdict model to have a different vendor from every author model; the
+explicit alternative modes are `different_vendor_and_family` and
+`different_family`. Pass the reviewer selectors (`model.model_id`), not
+vendor or family claims from a receipt. Only the operator's aliases supply
+lineage. The `Decision.reasons` codes explain the result; `human_only` is
+informational and does not waive the need for a known model reviewer.
 
 ## Validation
 
